@@ -352,7 +352,7 @@ public class MyStore : StoreBase
     }
 }
 
-// Then use in component
+// Then use in component (which needs @inherits SignalComponentBase)
 <p>Total: @totalPrice()</p>
 
 @code {

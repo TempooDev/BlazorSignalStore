@@ -22,12 +22,12 @@ Las referencias `archivo:línea` apuntan al commit base `78c7e79`.
 |---|---|
 | Sin target para .NET actual; CI instala solo 8.0 (workflows pendientes) | `src/BlazorSignalStore/BlazorSignalStore.csproj:4`, `.github/workflows/ci.yml:13` |
 | Reflexión incompatible con trimming/AOT; dependencias no válidas ignoradas en silencio | `src/BlazorSignalStore/Core/Computed.cs:50` |
-| `useSignal` re-renderiza por reflexión y oculta excepciones | `src/BlazorSignalStore/Core/SignalHooks.cs` (`TriggerRerender`) |
+| `useSignal` re-renderiza por reflexión y oculta excepciones | `src/BlazorSignalStore/Core/SignalHooks.cs:104` |
 | `useSignal` devolviendo `Func<T>` no permite desuscribirse: fuga por cada instancia de componente. Corregido **solo** al heredar `SignalComponentBase` | `src/BlazorSignalStore/Core/SignalHooks.cs:51` |
 | `AddSignalStore<T>` sin anotación de trimming | `src/BlazorSignalStore/ServiceCollectionExtensions.cs:19` |
 | Guía con registro de Blazor Server antiguo, sin render modes | `docs/getting-started.md:30` |
 | README anuncia una conversión a `Func<T>` inexistente en `Signal<T>` | `README.md:137` |
-| Paquetes con avisos de seguridad al pasar a .NET 10 (SourceLink, AngleSharp) | `Directory.Build.props`, proyecto de pruebas |
+| Paquetes con avisos de seguridad al pasar a .NET 10 (SourceLink, AngleSharp) | `Directory.Build.props:37`, `tests/BlazorSignalStore.Tests/BlazorSignalStore.Tests.csproj:26` |
 
 ## Opcionales (pendientes)
 
@@ -37,7 +37,7 @@ Las referencias `archivo:línea` apuntan al commit base `78c7e79`.
 | `Computed<T>.Value` se puede asignar desde fuera | `src/BlazorSignalStore/Core/Signal.cs:26` |
 | `AssemblyVersion=$(Version)` rompe versiones preliminares (`0.2.0-rc1`) | `Directory.Build.props:32` |
 | Dependencias de prueba antiguas (bUnit 1.x, FluentAssertions 6) | `tests/BlazorSignalStore.Tests/BlazorSignalStore.Tests.csproj:26` |
-| `tests/README.md` desactualizado | `tests/README.md` |
+| `tests/README.md` desactualizado | `tests/README.md:55` |
 
 ## Verificación
 
