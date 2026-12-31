@@ -20,7 +20,7 @@ Las referencias `archivo:línea` apuntan al commit base `78c7e79`.
 
 | Hallazgo | Referencia |
 |---|---|
-| Sin target para .NET actual; CI instala solo 8.0 | `src/BlazorSignalStore/BlazorSignalStore.csproj:4`, `.github/workflows/ci.yml:13` |
+| Sin target para .NET actual; CI instala solo 8.0 (workflows pendientes) | `src/BlazorSignalStore/BlazorSignalStore.csproj:4`, `.github/workflows/ci.yml:13` |
 | Reflexión incompatible con trimming/AOT; dependencias no válidas ignoradas en silencio | `src/BlazorSignalStore/Core/Computed.cs:50` |
 | `useSignal` re-renderiza por reflexión y oculta excepciones | `src/BlazorSignalStore/Core/SignalHooks.cs` (`TriggerRerender`) |
 | `useSignal` devolviendo `Func<T>` no permite desuscribirse: fuga por cada instancia de componente. Corregido **solo** al heredar `SignalComponentBase` | `src/BlazorSignalStore/Core/SignalHooks.cs:51` |
@@ -46,3 +46,5 @@ Las referencias `archivo:línea` apuntan al commit base `78c7e79`.
 - Paquete local `0.2.0-local` en plantillas nuevas, con el código del README: `dotnet new blazor` en .NET 11 y 10
   (compila y prerenderiza `Count: 0`), y `--interactivity Auto` en .NET 11 publicado en Release.
 - **No verificado:** clics e interactividad en un navegador (Server, WebAssembly, Auto) y la demo en navegador.
+- **Pendiente:** cambiar `8.0.x` por `10.0.x` en `.github/workflows/{ci,release,security}.yml`; el token del agente no
+  puede modificar workflows. El parche está en la descripción del PR.
