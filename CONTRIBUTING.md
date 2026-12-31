@@ -48,7 +48,7 @@ Before creating an issue, please:
 
 ### Prerequisites
 
-- .NET 8.0 SDK or later
+- .NET 10 SDK or later
 - Git
 - Your favorite IDE (Visual Studio, VS Code, Rider)
 

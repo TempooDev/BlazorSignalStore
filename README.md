@@ -13,10 +13,21 @@
 - ✅ **React-like Hooks** - `useSignal()` and function syntax support for React developers  
 - ✅ **Automatic UI Updates** - Components re-render automatically when signals change
 - ✅ **Computed Signals** - Derived values that update when dependencies change
-- ✅ **Type Safe** - Full TypeScript-like experience with nullable reference types
+- ✅ **Type Safe** - Nullable reference types throughout
 - ✅ **Dependency Injection** - Native .NET DI integration
-- ✅ **Blazor Server & WebAssembly** - Works with both hosting models
-- ✅ **.NET 8+ Ready** - Built for modern .NET applications
+- ✅ **Blazor Web App and WebAssembly** - Server, WebAssembly and Auto render modes
+- ✅ **.NET 8 and 10 targets** - Trim and AOT analyzers enabled
+
+## Supported versions
+
+| Your app | Package asset | Status |
+|----------|---------------|--------|
+| .NET 11 | `net10.0` | Supported, checked with the Blazor Web App template |
+| .NET 10 (LTS) | `net10.0` | Supported, tested |
+| .NET 8 | `net8.0` | Still shipped; .NET 8 itself is out of Microsoft support since 2026-11-10 |
+
+Blazor Web App (Server, WebAssembly and Auto render modes) and standalone Blazor WebAssembly.
+Building this repository needs the .NET 10 SDK.
 
 ## 📦 Installation
 
@@ -24,49 +35,63 @@
 dotnet add package BlazorSignalStore
 ```
 
+> This README describes the current source. `SignalComponentBase` is not in the 0.1.1 package; it ships with the next release.
+
 ## 🔧 Quick Start
 
-### 1. Register Services
+These steps use the `dotnet new blazor` (Blazor Web App) template.
+
+### 1. Create a store
 
 ```csharp
-// Program.cs
-builder.Services.AddSignalStore<CounterStore>();
-```
-
-### 2. Create a Store
-
-```csharp
+// CounterStore.cs
 using BlazorSignalStore.Core;
 
 public class CounterStore : StoreBase
 {
     public Signal<int> Count { get; } = new(0);
     public Computed<string> Label { get; }
-    
+
     public CounterStore()
     {
+        // Always pass the signals the computation reads: they are what triggers it.
         Label = new Computed<string>(() => $"Count: {Count.Value}", Count);
     }
-    
+
     public void Increment() => Count.Value++;
-    public void Decrement() => Count.Value--;
 }
 ```
 
-### 3. Use in Components
+### 2. Register it
+
+```csharp
+// Program.cs
+using BlazorSignalStore;
+
+builder.Services.AddSignalStore<CounterStore>(); // scoped
+```
+
+With WebAssembly or Auto render modes, install the package in the `.Client` project, put the store and
+component there, and register the store in **both** `Program.cs` files (prerendering runs on the server).
+
+### 3. Use it in a component
 
 ```razor
+@* Components/Pages/Signals.razor *@
+@page "/signals"
+@rendermode InteractiveServer
 @using BlazorSignalStore.Core
+@inherits SignalComponentBase
 @inject CounterStore Store
 
-<h3>@label()</h3>
+<p>@label()</p>
+<p>Value: @count()</p>
 <button @onclick="Store.Increment">+</button>
-<button @onclick="Store.Decrement">-</button>
 
 @code {
-    private Func<int>? count;
-    private Func<string>? label;
-    
+    private Func<int> count = default!;
+    private Func<string> label = default!;
+
     protected override void OnInitialized()
     {
         count = this.useSignal(Store.Count);
@@ -74,6 +99,19 @@ public class CounterStore : StoreBase
     }
 }
 ```
+
+Add `@using` lines for your store's namespace. Use `InteractiveWebAssembly` or `InteractiveAuto` as your
+app requires; without an interactive render mode the page is static and the button does nothing.
+(Standalone WebAssembly needs no `@rendermode`.)
+
+## ⚠️ Things that bite
+
+- **Unsubscribing:** inherit `SignalComponentBase`. With a plain `ComponentBase`, `useSignal` still re-renders
+  but the subscription lives as long as the store. If you override `Dispose`, call `base.Dispose()`.
+- **Collections:** signals compare with `Equals`. Assign a new list instead of mutating the current one.
+- **Lifetime:** stores are scoped: one per circuit on Blazor Server, one per tab on WebAssembly. State is not
+  carried from prerendering to the interactive instance, nor from Server to WebAssembly in Auto mode.
+- **Debugging:** `Store.Count.Subscribe(v => Console.WriteLine(v))` logs every change (dispose the result).
 
 ## 💡 Core Concepts
 
@@ -102,7 +140,7 @@ Derived values that automatically recalculate when dependencies change:
 var firstName = new Signal<string>("John");
 var lastName = new Signal<string>("Doe");
 
-var fullName = new Computed<string>(() => $"{firstName.Value} {lastName.Value}");
+var fullName = new Computed<string>(() => $"{firstName.Value} {lastName.Value}", firstName, lastName);
 
 Console.WriteLine(fullName.Value); // "John Doe"
 
@@ -114,6 +152,7 @@ Console.WriteLine(fullName.Value); // "Jane Doe" (automatically updated)
 Use the `useSignal` extension method for automatic component re-rendering:
 
 ```csharp
+@inherits SignalComponentBase
 @using BlazorSignalStore.Core
 @inject MyStore Store
 
@@ -134,7 +173,7 @@ Use the `useSignal` extension method for automatic component re-rendering:
 ### Signal&lt;T&gt;
 - `Value` - Get/set the current value
 - `Subscribe(Action<T>)` - Subscribe to value changes
-- Implicit conversion to `Func<T>` for React-like syntax
+- `Invoke()` and implicit conversion to `T`
 
 ### Computed&lt;T&gt;  
 - `Value` - Get the computed value (readonly)
@@ -166,6 +205,7 @@ public class CounterStore : StoreBase
 }
 
 // In component
+@inherits SignalComponentBase
 @inject CounterStore Store
 
 <p>@displayText()</p>
@@ -218,18 +258,18 @@ BlazorSignalStore is built with:
 - **Computed&lt;T&gt;** - Derived state with explicit dependency tracking  
 - **useSignal Extensions** - Blazor component integration methods
 - **StoreBase** - Base class for organizing related signals
-- **Reflection-based updates** - Automatic `StateHasChanged()` calls via `useSignal`
+- **SignalComponentBase** - Unsubscribes when the component is disposed
 - **Dependency Injection** - Native .NET DI integration via `AddSignalStore<T>()`
 
 ## 🧪 Testing
 
 The library includes comprehensive tests covering:
-- Core signal functionality (11 tests) ✅
-- Dependency injection integration (5 tests) ✅  
+- Core signal functionality 
+- Dependency injection integration 
 - Computed signal behavior
 - Blazor component integration
 - Memory leak prevention
-- Thread safety
+- Updates from background threads
 
 Run tests:
 ```bash

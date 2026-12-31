@@ -46,7 +46,7 @@ public Computed<bool> IsEmpty { get; }            // Empty state
 Each component only cares about its own UI logic:
 
 ```csharp
-// ShoppingCartSummary.razor
+// ShoppingCartSummary.razor, with @inherits SignalComponentBase
 protected override void OnInitialized()
 {
     isEmpty = this.useSignal(CartStore.IsEmpty);
