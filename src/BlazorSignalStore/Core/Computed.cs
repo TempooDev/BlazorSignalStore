@@ -19,69 +19,16 @@ namespace BlazorSignalStore.Core
         {
             _computeFn = computeFn;
 
-            // Subscribe to all dependencies
-            var subscriptions = new List<IDisposable>();
-            foreach (var dep in dependencies)
-            {
-                if (dep is Signal<int> intSignal)
-                {
-                    subscriptions.Add(intSignal.Subscribe(_ => OnDependencyChanged()));
-                }
-                else if (dep is Signal<string> stringSignal)
-                {
-                    subscriptions.Add(stringSignal.Subscribe(_ => OnDependencyChanged()));
-                }
-                else if (dep is Signal<double> doubleSignal)
-                {
-                    subscriptions.Add(doubleSignal.Subscribe(_ => OnDependencyChanged()));
-                }
-                else if (dep is Signal<bool> boolSignal)
-                {
-                    subscriptions.Add(boolSignal.Subscribe(_ => OnDependencyChanged()));
-                }
-                else if (dep is Signal<DateTime> dateTimeSignal)
-                {
-                    subscriptions.Add(dateTimeSignal.Subscribe(_ => OnDependencyChanged()));
-                }
-                // Add more specific types as needed, or use reflection for generic handling
-                else
-                {
-                    // Try generic approach using reflection
-                    var subscribeMethod = dep.GetType().GetMethod("Subscribe");
-                    if (subscribeMethod != null)
-                    {
-                        // Create a generic Action delegate
-                        var delegateType = subscribeMethod.GetParameters()[0].ParameterType;
-                        var wrapperMethod = typeof(Computed<T>).GetMethod(nameof(CreateWrapper),
-                            System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
-
-                        if (wrapperMethod != null)
-                        {
-                            var genericTypes = delegateType.GetGenericArguments();
-                            if (genericTypes.Length == 1)
-                            {
-                                var specificWrapperMethod = wrapperMethod.MakeGenericMethod(genericTypes[0]);
-                                var wrapper = specificWrapperMethod.Invoke(this, null);
-                                var subscription = (IDisposable)subscribeMethod.Invoke(dep, new[] { wrapper })!;
-                                subscriptions.Add(subscription);
-                            }
-                        }
-                    }
-                }
-            }
-
-            _subscriptions = subscriptions.ToArray();
+            _subscriptions = dependencies
+                .Select(dep => dep as ISignal ?? throw new ArgumentException(
+                    $"Computed dependency of type '{dep?.GetType().Name ?? "null"}' is not a Signal<T> or Computed<T>.",
+                    nameof(dependencies)))
+                .ToList() // validate every dependency before subscribing to any
+                .Select(signal => signal.OnChange(OnDependencyChanged))
+                .ToArray();
 
             // Calculate initial value
             Value = _computeFn();
-        }
-
-        /// <summary>
-        /// Creates a wrapper action for a specific type.
-        /// </summary>
-        private Action<TValue> CreateWrapper<TValue>()
-        {
-            return _ => OnDependencyChanged();
         }
 
         /// <summary>
