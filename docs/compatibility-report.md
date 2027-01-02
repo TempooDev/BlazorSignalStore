@@ -42,8 +42,9 @@ Las referencias `archivo:línea` apuntan al commit base `78c7e79`.
 ## Verificación
 
 - `dotnet build`: 0 errores, 0 advertencias (analizadores de trimming/AOT activos).
-- `dotnet test`: 99/99 en `net10.0`; también 99/99 compilando temporalmente para `net8.0` sobre el runtime 10.
+- `dotnet test`: 99/99 en `net8.0` (runtime 8.0.34) y 99/99 en `net10.0` (runtime 10.0.16). Las pruebas se compilan
+  para ambos targets.
 - Paquete local `0.2.0-local` en plantillas nuevas, con el código del README: `dotnet new blazor` en .NET 11 y 10
   (compila y prerenderiza `Count: 0`), y `--interactivity Auto` en .NET 11 publicado en Release.
 - **No verificado:** clics e interactividad en un navegador (Server, WebAssembly, Auto) y la demo en navegador.
-- Los workflows (`.github/workflows/{ci,release,security}.yml`) usan .NET 10; CI del PR #18 en verde.
+- Los workflows (`.github/workflows/{ci,release,security}.yml`) usan .NET 10; no instalan explícitamente el runtime 8.0.x.

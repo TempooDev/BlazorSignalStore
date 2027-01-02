@@ -101,13 +101,7 @@ namespace BlazorSignalStore.Core
         }
 
         // InvokeAsync marshals to the renderer's thread: signals may change from anywhere.
-        private void TriggerRerender() => _ = InvokeAsync(_component, () => StateHasChanged(_component));
-
-        [UnsafeAccessor(UnsafeAccessorKind.Method, Name = "InvokeAsync")]
-        private static extern Task InvokeAsync(ComponentBase component, Action workItem);
-
-        [UnsafeAccessor(UnsafeAccessorKind.Method, Name = "StateHasChanged")]
-        private static extern void StateHasChanged(ComponentBase component);
+        private void TriggerRerender() => _ = ComponentAccessors.InvokeAsync(_component, () => ComponentAccessors.StateHasChanged(_component));
 
         /// <summary>
         /// Gets the current value of the signal.
@@ -140,5 +134,15 @@ namespace BlazorSignalStore.Core
         {
             _subscription?.Dispose();
         }
+    }
+
+    // Non-generic on purpose: .NET 8 rejects [UnsafeAccessor] inside a generic type.
+    internal static class ComponentAccessors
+    {
+        [UnsafeAccessor(UnsafeAccessorKind.Method, Name = "InvokeAsync")]
+        internal static extern Task InvokeAsync(ComponentBase component, Action workItem);
+
+        [UnsafeAccessor(UnsafeAccessorKind.Method, Name = "StateHasChanged")]
+        internal static extern void StateHasChanged(ComponentBase component);
     }
 }
