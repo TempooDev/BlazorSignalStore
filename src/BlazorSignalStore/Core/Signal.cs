@@ -3,11 +3,16 @@ using System.Collections.Generic;
 
 namespace BlazorSignalStore.Core
 {
+    internal interface ISignal
+    {
+        IDisposable OnChange(Action listener);
+    }
+
     /// <summary>
     /// Represents an observable signal that notifies subscribers when its value changes.
     /// </summary>
     /// <typeparam name="T">The type of the value held by the signal.</typeparam>
-    public class Signal<T>
+    public class Signal<T> : ISignal
     {
         private T _value;
 
@@ -60,6 +65,16 @@ namespace BlazorSignalStore.Core
             Changed += listener;
             listener(_value); // emit the initial value
             return new Unsubscriber(() => Changed -= listener);
+        }
+
+        // Non-generic view of Changed, so dependents need no reflection and get no initial emit.
+        IDisposable ISignal.OnChange(Action listener) => OnChange(listener);
+
+        internal IDisposable OnChange(Action listener)
+        {
+            Action<T> handler = _ => listener();
+            Changed += handler;
+            return new Unsubscriber(() => Changed -= handler);
         }
 
         private sealed class Unsubscriber : IDisposable

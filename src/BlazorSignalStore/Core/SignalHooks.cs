@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Components;
 using System;
+using System.Runtime.CompilerServices;
 
 namespace BlazorSignalStore.Core
 {
@@ -90,10 +91,8 @@ namespace BlazorSignalStore.Core
             _component = component;
 
             // Subscribe to signal changes and trigger re-render
-            _subscription = signal.Subscribe(_ =>
-            {
-                TriggerRerender();
-            });
+            _subscription = signal.OnChange(TriggerRerender);
+            (component as SignalComponentBase)?.Track(this);
         }
 
         internal SignalValue(Computed<T> computed, ComponentBase component) : this((Signal<T>)computed, component)
@@ -101,80 +100,8 @@ namespace BlazorSignalStore.Core
             // Computed<T> inherits from Signal<T>, so we can cast and use the base constructor
         }
 
-        private void TriggerRerender()
-        {
-            // Use reflection to call the protected InvokeAsync method safely
-            try
-            {
-                // First try: InvokeAsync with Action parameter
-                var invokeAsyncMethod = typeof(ComponentBase).GetMethod("InvokeAsync",
-                    System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance,
-                    null,
-                    new[] { typeof(Action) },
-                    null);
-
-                if (invokeAsyncMethod != null)
-                {
-                    var stateHasChangedMethod = typeof(ComponentBase).GetMethod("StateHasChanged",
-                        System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
-
-                    if (stateHasChangedMethod != null)
-                    {
-                        Action stateHasChangedAction = () => stateHasChangedMethod.Invoke(_component, null);
-                        invokeAsyncMethod.Invoke(_component, new object[] { stateHasChangedAction });
-                        return; // Success, exit early
-                    }
-                }
-            }
-            catch
-            {
-                // Continue to fallback
-            }
-
-            // Fallback 1: Try direct StateHasChanged call with InvokeAsync
-            try
-            {
-                var invokeAsyncMethod = typeof(ComponentBase).GetMethod("InvokeAsync",
-                    System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance,
-                    null,
-                    new[] { typeof(Func<System.Threading.Tasks.Task>) },
-                    null);
-
-                if (invokeAsyncMethod != null)
-                {
-                    var stateHasChangedMethod = typeof(ComponentBase).GetMethod("StateHasChanged",
-                        System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
-
-                    if (stateHasChangedMethod != null)
-                    {
-                        Func<System.Threading.Tasks.Task> taskFunc = () =>
-                        {
-                            stateHasChangedMethod.Invoke(_component, null);
-                            return System.Threading.Tasks.Task.CompletedTask;
-                        };
-                        invokeAsyncMethod.Invoke(_component, new object[] { taskFunc });
-                        return; // Success, exit early
-                    }
-                }
-            }
-            catch
-            {
-                // Continue to final fallback
-            }
-
-            // Fallback 2: Direct StateHasChanged call (last resort)
-            try
-            {
-                var stateHasChangedMethod = typeof(ComponentBase).GetMethod("StateHasChanged",
-                    System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
-                stateHasChangedMethod?.Invoke(_component, null);
-            }
-            catch
-            {
-                // If all else fails, we can't trigger re-render
-                // This should be extremely rare
-            }
-        }
+        // InvokeAsync marshals to the renderer's thread: signals may change from anywhere.
+        private void TriggerRerender() => _ = ComponentAccessors.InvokeAsync(_component, () => ComponentAccessors.StateHasChanged(_component));
 
         /// <summary>
         /// Gets the current value of the signal.
@@ -207,5 +134,15 @@ namespace BlazorSignalStore.Core
         {
             _subscription?.Dispose();
         }
+    }
+
+    // Non-generic on purpose: .NET 8 rejects [UnsafeAccessor] inside a generic type.
+    internal static class ComponentAccessors
+    {
+        [UnsafeAccessor(UnsafeAccessorKind.Method, Name = "InvokeAsync")]
+        internal static extern Task InvokeAsync(ComponentBase component, Action workItem);
+
+        [UnsafeAccessor(UnsafeAccessorKind.Method, Name = "StateHasChanged")]
+        internal static extern void StateHasChanged(ComponentBase component);
     }
 }

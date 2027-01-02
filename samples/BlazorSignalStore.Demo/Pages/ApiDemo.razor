@@ -1,8 +1,8 @@
 @page "/api-demo"
+@inherits BlazorSignalStore.Core.SignalComponentBase
 @using BlazorSignalStore.Core
 @using BlazorSignalStore.Demo.Store
 @inject ApiDataStore ApiStore
-@implements IDisposable
 
 <PageTitle>API Caching Demo - BlazorSignalStore</PageTitle>
 
@@ -483,9 +483,10 @@
         await InvokeAsync(StateHasChanged);
     }
 
-    public void Dispose()
+    public override void Dispose()
     {
         _refreshTimer?.Dispose();
+        base.Dispose();
     }
 
     private async Task LoadAllData()

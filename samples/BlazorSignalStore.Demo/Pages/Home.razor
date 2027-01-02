@@ -106,6 +106,7 @@ dotnet add package BlazorSignalStore
 builder.Services.AddSignalStore&lt;MyStore&gt;();
 
 // 3. Use in components
+@@inherits BlazorSignalStore.Core.SignalComponentBase
 @@inject MyStore Store
 var count = this.useSignal(Store.Counter);</code></pre>
         </div>

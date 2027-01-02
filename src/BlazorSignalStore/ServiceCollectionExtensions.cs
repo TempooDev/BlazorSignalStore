@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace BlazorSignalStore
@@ -13,7 +14,7 @@ namespace BlazorSignalStore
         /// <typeparam name="TStore">The type of the store to register.</typeparam>
         /// <param name="services">The service collection to add the store to.</param>
         /// <returns>The service collection for chaining.</returns>
-        public static IServiceCollection AddSignalStore<TStore>(this IServiceCollection services)
+        public static IServiceCollection AddSignalStore<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] TStore>(this IServiceCollection services)
             where TStore : class
         {
             services.AddScoped<TStore>();

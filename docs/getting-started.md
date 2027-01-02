@@ -2,77 +2,79 @@
 
 This guide will help you get started with BlazorSignalStore, a reactive state management library for Blazor applications inspired by Angular Signals.
 
-## Installation
+## Supported versions
 
-Install the NuGet package in your Blazor project:
+| Your app | Package asset | Status |
+|----------|---------------|--------|
+| .NET 11 | `net10.0` | Supported, checked with the Blazor Web App template |
+| .NET 10 (LTS) | `net10.0` | Supported, tested |
+| .NET 8 | `net8.0` | Still shipped; .NET 8 itself is out of Microsoft support since 2026-11-10 |
+
+Blazor Web App (Server, WebAssembly and Auto render modes) and standalone Blazor WebAssembly.
+Building this repository needs the .NET 10 SDK.
+
+## Installation
 
 ```bash
 dotnet add package BlazorSignalStore
 ```
 
-## Quick Setup
+> This README describes the current source. `SignalComponentBase` is not in the 0.1.1 package; it ships with the next release.
 
-### 1. Configure Services
+## Quick Start
 
-In your `Program.cs` file, register your signal stores:
+These steps use the `dotnet new blazor` (Blazor Web App) template.
 
-```csharp
-using BlazorSignalStore;
-
-var builder = WebAssemblyHostBuilder.CreateDefault(args);
-
-// Add your stores
-builder.Services.AddSignalStore<CounterStore>();
-builder.Services.AddSignalStore<UserStore>();
-
-// Or for Blazor Server:
-// builder.Services.AddRazorPages();
-// builder.Services.AddServerSideBlazor();
-// builder.Services.AddSignalStore<CounterStore>();
-
-var app = builder.Build();
-await app.RunAsync();
-```
-
-### 2. Create a Store
-
-Create a store class that inherits from `StoreBase`:
+### 1. Create a store
 
 ```csharp
+// CounterStore.cs
 using BlazorSignalStore.Core;
 
 public class CounterStore : StoreBase
 {
     public Signal<int> Count { get; } = new(0);
     public Computed<string> Label { get; }
-    
+
     public CounterStore()
     {
+        // Always pass the signals the computation reads: they are what triggers it.
         Label = new Computed<string>(() => $"Count: {Count.Value}", Count);
     }
-    
+
     public void Increment() => Count.Value++;
-    public void Decrement() => Count.Value--;
 }
 ```
 
-### 3. Use in Components
+### 2. Register it
 
-Inject your store and use signals in Blazor components:
+```csharp
+// Program.cs
+using BlazorSignalStore;
+
+builder.Services.AddSignalStore<CounterStore>(); // scoped
+```
+
+With WebAssembly or Auto render modes, install the package in the `.Client` project, put the store and
+component there, and register the store in **both** `Program.cs` files (prerendering runs on the server).
+
+### 3. Use it in a component
 
 ```razor
-@page "/counter"
+@* Components/Pages/Signals.razor *@
+@page "/signals"
+@rendermode InteractiveServer
 @using BlazorSignalStore.Core
+@inherits SignalComponentBase
 @inject CounterStore Store
 
-<h3>@label()</h3>
-<button @onclick="Store.Increment">+</button>
-<button @onclick="Store.Decrement">-</button>
+<p>@label()</p>
 <p>Value: @count()</p>
+<button @onclick="Store.Increment">+</button>
 
 @code {
-    private Func<int>? count;
-    private Func<string>? label;
+    private Func<int> count = default!;
+    private Func<string> label = default!;
 
     protected override void OnInitialized()
     {
@@ -82,7 +84,18 @@ Inject your store and use signals in Blazor components:
 }
 ```
 
-That's it! Your component will automatically re-render whenever the signal value changes.
+Add `@using` lines for your store's namespace. Use `InteractiveWebAssembly` or `InteractiveAuto` as your
+app requires; without an interactive render mode the page is static and the button does nothing.
+(Standalone WebAssembly needs no `@rendermode`.)
+
+## Things that bite
+
+- **Unsubscribing:** inherit `SignalComponentBase`. With a plain `ComponentBase`, `useSignal` still re-renders
+  but the subscription lives as long as the store. If you override `Dispose`, call `base.Dispose()`.
+- **Collections:** signals compare with `Equals`. Assign a new list instead of mutating the current one.
+- **Lifetime:** stores are scoped: one per circuit on Blazor Server, one per tab on WebAssembly. State is not
+  carried from prerendering to the interactive instance, nor from Server to WebAssembly in Auto mode.
+- **Debugging:** `Store.Count.Subscribe(v => Console.WriteLine(v))` logs every change (dispose the result).
 
 ## Core Concepts
 
@@ -114,7 +127,7 @@ var firstName = new Signal<string>("John");
 var lastName = new Signal<string>("Doe");
 
 var fullName = new Computed<string>(() => 
-    $"{firstName.Value} {lastName.Value}");
+    $"{firstName.Value} {lastName.Value}", firstName, lastName);
 
 Console.WriteLine(fullName.Value); // "John Doe"
 
@@ -127,6 +140,7 @@ Console.WriteLine(fullName.Value); // "Jane Doe" (automatically updated)
 Use the `useSignal` extension method for automatic component re-rendering:
 
 ```razor
+@inherits SignalComponentBase
 @using BlazorSignalStore.Core
 @inject MyStore Store
 
@@ -195,6 +209,7 @@ builder.Services.AddSignalStore<AppState>();
 Use in components:
 
 ```razor
+@inherits SignalComponentBase
 @using BlazorSignalStore.Core
 @inject AppState State
 
@@ -263,6 +278,7 @@ public record Product(string Name, decimal Price);
 ```
 
 ```razor
+@inherits SignalComponentBase
 @using BlazorSignalStore.Core
 @inject ShoppingCartStore Store
 
@@ -336,7 +352,7 @@ public class MyStore : StoreBase
     }
 }
 
-// Then use in component
+// Then use in component (which needs @inherits SignalComponentBase)
 <p>Total: @totalPrice()</p>
 
 @code {
@@ -374,7 +390,7 @@ public record UserProfile(string Name, string Email);
 
 ### 3. Memory Management
 
-The `useSignal` extension automatically manages subscriptions for component lifecycle, but if you manually subscribe to signals, always dispose:
+Components that inherit `SignalComponentBase` release their `useSignal` subscriptions when disposed. If you manually subscribe to signals, always dispose:
 
 ```csharp
 public class MyService : IDisposable
