@@ -47,4 +47,4 @@ Las referencias `archivo:línea` apuntan al commit base `78c7e79`.
 - Paquete local `0.2.0-local` en plantillas nuevas, con el código del README: `dotnet new blazor` en .NET 11 y 10
   (compila y prerenderiza `Count: 0`), y `--interactivity Auto` en .NET 11 publicado en Release.
 - **No verificado:** clics e interactividad en un navegador (Server, WebAssembly, Auto) y la demo en navegador.
-- Los workflows (`.github/workflows/{ci,release,security}.yml`) usan .NET 10; no instalan explícitamente el runtime 8.0.x.
+- Los workflows (`.github/workflows/{ci,release,security}.yml`) usan .NET 10. El runtime 8.0.x de las pruebas net8.0 es el preinstalado en el runner (8.0.34).
